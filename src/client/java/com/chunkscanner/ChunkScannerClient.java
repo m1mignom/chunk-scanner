@@ -8,8 +8,8 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
@@ -19,19 +19,21 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 public class ChunkScannerClient implements ClientModInitializer {
-    private record HighlightedBlock(AABB box, int argbColor, double x, double y, double z) {}
+    private record HighlightedBlock(AABB box, Vec3 center, int argbColor) {}
 
     private static KeyMapping scanKey;
     private static volatile List<HighlightedBlock> highlightedBlocks = List.of();
@@ -41,7 +43,7 @@ public class ChunkScannerClient implements ClientModInitializer {
     public void onInitializeClient() {
         ScannerConfig.load();
 
-        scanKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        scanKey = KeyMappingHelper.registerKeyBinding(new KeyMapping(
                 "key.chunkscanner.scan",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_X,
@@ -62,19 +64,25 @@ public class ChunkScannerClient implements ClientModInitializer {
 
             List<HighlightedBlock> current = highlightedBlocks;
             if (!current.isEmpty() && client.player != null && client.level != null) {
-                double px = client.player.getX();
-                double py = client.player.getY();
-                double pz = client.player.getZ();
+                ScannerConfig config = ScannerConfig.get();
+                Vec3 eyePos = client.player.getEyePosition(1.0f);
+                // Startpunkt direkt vor dem Fadenkreuz
+                Vec3 crosshairStart = eyePos.add(client.player.getLookAngle().scale(0.5));
                 double maxDistSq = 160.0 * 160.0;
-                int rendered = 0;
+                int renderedBoxes = 0;
+                int renderedLines = 0;
 
                 for (HighlightedBlock hb : current) {
-                    double dx = hb.x() - px;
-                    double dy = hb.y() - py;
-                    double dz = hb.z() - pz;
-                    if (dx * dx + dy * dy + dz * dz <= maxDistSq) {
+                    double distSq = hb.center().distanceToSqr(eyePos);
+                    if (distSq <= maxDistSq) {
                         Gizmos.cuboid(hb.box(), GizmoStyle.stroke(hb.argbColor(), 2.5f)).setAlwaysOnTop();
-                        if (++rendered >= 2500) {
+
+                        if (config.tracers && renderedLines < 25) {
+                            Gizmos.line(crosshairStart, hb.center(), hb.argbColor(), 2.0f).setAlwaysOnTop();
+                            renderedLines++;
+                        }
+
+                        if (++renderedBoxes >= 2500) {
                             break;
                         }
                     }
@@ -108,6 +116,7 @@ public class ChunkScannerClient implements ClientModInitializer {
         }
 
         Level level = client.level;
+        Vec3 playerPos = client.player.position();
         ChunkPos centerChunk = level.getChunkAt(client.player.blockPosition()).getPos();
         int minY = level.getMinY();
         Path tempFile = client.gameDirectory.toPath().resolve("chunkscanner_temp.txt");
@@ -168,8 +177,8 @@ public class ChunkScannerClient implements ClientModInitializer {
                         int argb = 0xFF000000 | targetsCopy.get(parts[0]);
                         parsed.add(new HighlightedBlock(
                                 new AABB(x, y, z, x + 1, y + 1, z + 1),
-                                argb,
-                                x + 0.5, y + 0.5, z + 0.5
+                                new Vec3(x + 0.5, y + 0.5, z + 0.5),
+                                argb
                         ));
                     }
                 }
@@ -180,6 +189,9 @@ public class ChunkScannerClient implements ClientModInitializer {
                 } catch (Exception ignored) {
                 }
             }
+
+            // Sortiert nach Entfernung, damit die Fäden immer zu den nächsten Blöcken führen
+            parsed.sort(Comparator.comparingDouble(hb -> hb.center().distanceToSqr(playerPos)));
 
             highlightedBlocks = parsed;
             isScanning = false;
