@@ -6,19 +6,23 @@ import net.fabricmc.loader.api.FabricLoader;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class ScannerConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("chunkscanner.json");
 
     public int chunkRadius = 0;
-    public List<String> targetBlocks = new ArrayList<>(List.of(
-            "minecraft:diamond_ore",
-            "minecraft:deepslate_diamond_ore",
-            "minecraft:ancient_debris"
-    ));
+    public Map<String, Integer> blockColors = defaultBlocks();
+
+    private static Map<String, Integer> defaultBlocks() {
+        Map<String, Integer> map = new LinkedHashMap<>();
+        map.put("minecraft:diamond_ore", 0x00FFD9);
+        map.put("minecraft:deepslate_diamond_ore", 0x00FFD9);
+        map.put("minecraft:ancient_debris", 0xFF8800);
+        return map;
+    }
 
     private static ScannerConfig instance;
 
@@ -32,7 +36,13 @@ public class ScannerConfig {
     public static ScannerConfig load() {
         try {
             if (Files.exists(CONFIG_PATH)) {
-                return GSON.fromJson(Files.readString(CONFIG_PATH), ScannerConfig.class);
+                ScannerConfig loaded = GSON.fromJson(Files.readString(CONFIG_PATH), ScannerConfig.class);
+                if (loaded != null) {
+                    if (loaded.blockColors == null) {
+                        loaded.blockColors = defaultBlocks();
+                    }
+                    return loaded;
+                }
             }
         } catch (Exception ignored) {
         }
