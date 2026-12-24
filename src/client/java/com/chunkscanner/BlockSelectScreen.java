@@ -1,9 +1,10 @@
 package com.chunkscanner;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -48,7 +49,7 @@ public class BlockSelectScreen extends Screen {
             }
         }
         allBlocks.sort(Comparator.comparing((Block b) -> !config.blockColors.containsKey(getId(b)))
-                .thenComparing(b -> getId(b)));
+                .thenComparing(BlockSelectScreen::getId));
         filteredBlocks = new ArrayList<>(allBlocks);
     }
 
@@ -61,7 +62,6 @@ public class BlockSelectScreen extends Screen {
     protected void init() {
         int centerX = this.width / 2;
 
-        // Chunk-Reichweite Button oben links
         addRenderableWidget(Button.builder(
                         Component.literal("Chunk-Radius: " + config.chunkRadius + " (" + ((config.chunkRadius * 2 + 1) + "x" + (config.chunkRadius * 2 + 1)) + ")"),
                         btn -> {
@@ -71,13 +71,11 @@ public class BlockSelectScreen extends Screen {
                 .bounds(centerX - 155, 22, 150, 20)
                 .build());
 
-        // Suchleiste oben rechts
         searchBox = new EditBox(this.font, centerX + 5, 22, 150, 20, Component.literal("Block suchen..."));
         searchBox.setHint(Component.literal("Block suchen..."));
         searchBox.setResponder(this::updateFilter);
         addRenderableWidget(searchBox);
 
-        // Fertig-Button unten
         addRenderableWidget(Button.builder(Component.literal("Speichern & Fertig"), btn -> onClose())
                 .bounds(centerX - 100, this.height - 28, 200, 20)
                 .build());
@@ -112,11 +110,13 @@ public class BlockSelectScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
 
+        double mouseX = event.x();
+        double mouseY = event.y();
         int centerX = this.width / 2;
         int listTop = 50;
         int rows = visibleRows();
@@ -127,7 +127,6 @@ public class BlockSelectScreen extends Screen {
                 Block block = filteredBlocks.get(scrollOffset + i);
                 String id = getId(block);
 
-                // Klick auf Farb-Kästchen rechts (ändert die Farbe)
                 if (mouseX >= centerX + 75 && mouseX <= centerX + 100 && config.blockColors.containsKey(id)) {
                     int current = config.blockColors.get(id);
                     int next = PRESET_COLORS[0];
@@ -141,7 +140,6 @@ public class BlockSelectScreen extends Screen {
                     return true;
                 }
 
-                // Klick auf Zeile / AN-AUS Button
                 if (mouseX >= centerX - 155 && mouseX <= centerX + 155) {
                     if (config.blockColors.containsKey(id)) {
                         config.blockColors.remove(id);
@@ -156,10 +154,10 @@ public class BlockSelectScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int centerX = this.width / 2;
-        graphics.drawCenteredString(this.font, this.title, centerX, 8, 0xFFFFFF);
+        graphics.centeredText(this.font, this.title, centerX, 8, 0xFFFFFFFF);
 
         int listTop = 50;
         int rows = visibleRows();
@@ -173,23 +171,20 @@ public class BlockSelectScreen extends Screen {
             int bgColor = enabled ? 0x661E3A2F : 0x55222222;
             graphics.fill(centerX - 155, rowY, centerX + 155, rowY + ROW_HEIGHT - 2, bgColor);
 
-            // 3D Block-Icon links zeichnen
             ItemStack stack = new ItemStack(block.asItem());
             if (!stack.isEmpty() && stack.getItem() != Items.AIR) {
-                graphics.renderItem(stack, centerX - 150, rowY + 3);
+                graphics.item(stack, centerX - 150, rowY + 3);
             }
 
-            // Blockname + ID
-            graphics.drawString(this.font, block.getName(), centerX - 128, rowY + 3, 0xFFFFFF);
-            graphics.drawString(this.font, id, centerX - 128, rowY + 13, 0xAAAAAA);
+            graphics.text(this.font, block.getName(), centerX - 128, rowY + 3, 0xFFFFFFFF);
+            graphics.text(this.font, id, centerX - 128, rowY + 13, 0xFFAAAAAA);
 
-            // Farbvorschau + AN/AUS Status rechts
             if (enabled) {
                 int color = 0xFF000000 | config.blockColors.get(id);
                 graphics.fill(centerX + 77, rowY + 4, centerX + 98, rowY + 18, color);
-                graphics.drawString(this.font, "AN", centerX + 115, rowY + 7, 0x55FF55);
+                graphics.text(this.font, "AN", centerX + 115, rowY + 7, 0xFF55FF55);
             } else {
-                graphics.drawString(this.font, "AUS", centerX + 112, rowY + 7, 0xFF5555);
+                graphics.text(this.font, "AUS", centerX + 112, rowY + 7, 0xFFFF5555);
             }
         }
     }
