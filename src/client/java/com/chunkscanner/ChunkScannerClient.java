@@ -3,7 +3,7 @@ package com.chunkscanner;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -22,13 +22,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 public class ChunkScannerClient implements ClientModInitializer {
+    private record HighlightedBlock(BlockPos pos, int argbColor) {}
+
     private static KeyMapping scanKey;
-    private static final List<BlockPos> highlightedPositions = new ArrayList<>();
+    private static final List<HighlightedBlock> highlightedBlocks = new ArrayList<>();
 
     @Override
     public void onInitializeClient() {
@@ -43,8 +44,8 @@ public class ChunkScannerClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (scanKey.consumeClick()) {
-                if (!highlightedPositions.isEmpty()) {
-                    highlightedPositions.clear();
+                if (!highlightedBlocks.isEmpty()) {
+                    highlightedBlocks.clear();
                     if (client.player != null) {
                         client.player.sendSystemMessage(Component.literal("Markierungen ausgeblendet."));
                     }
@@ -53,9 +54,9 @@ public class ChunkScannerClient implements ClientModInitializer {
                 }
             }
 
-            if (!highlightedPositions.isEmpty() && client.level != null) {
-                for (BlockPos pos : highlightedPositions) {
-                    Gizmos.cuboid(new AABB(pos), GizmoStyle.stroke(0xFF00FFD9, 2.5f)).setAlwaysOnTop();
+            if (!highlightedBlocks.isEmpty() && client.level != null) {
+                for (HighlightedBlock hb : highlightedBlocks) {
+                    Gizmos.cuboid(new AABB(hb.pos()), GizmoStyle.stroke(hb.argbColor(), 2.5f)).setAlwaysOnTop();
                 }
             }
         });
@@ -67,7 +68,7 @@ public class ChunkScannerClient implements ClientModInitializer {
         }
 
         ScannerConfig config = ScannerConfig.get();
-        Set<String> targets = new HashSet<>(config.targetBlocks);
+        Map<String, Integer> targets = config.blockColors;
         int radius = config.chunkRadius;
 
         ChunkPos centerChunk = client.level.getChunkAt(client.player.blockPosition()).getPos();
@@ -90,7 +91,7 @@ public class ChunkScannerClient implements ClientModInitializer {
                             BlockPos pos = new BlockPos(x, y, z);
                             BlockState state = chunk.getBlockState(pos);
                             Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-                            if (targets.contains(id.toString())) {
+                            if (targets.containsKey(id.toString())) {
                                 lines.add(id + ";" + x + ";" + y + ";" + z);
                             }
                         }
@@ -100,17 +101,22 @@ public class ChunkScannerClient implements ClientModInitializer {
         }
 
         Path tempFile = client.gameDirectory.toPath().resolve("chunkscanner_temp.txt");
-        List<BlockPos> parsed = new ArrayList<>();
+        List<HighlightedBlock> parsed = new ArrayList<>();
         try {
             Files.write(tempFile, lines, StandardCharsets.UTF_8);
             List<String> readBack = Files.readAllLines(tempFile, StandardCharsets.UTF_8);
             for (String line : readBack) {
                 String[] parts = line.split(";");
-                if (parts.length == 4 && targets.contains(parts[0])) {
-                    parsed.add(new BlockPos(
-                            Integer.parseInt(parts[1]),
-                            Integer.parseInt(parts[2]),
-                            Integer.parseInt(parts[3])
+                if (parts.length == 4 && targets.containsKey(parts[0])) {
+                    int rgb = targets.get(parts[0]);
+                    int argb = 0xFF000000 | rgb;
+                    parsed.add(new HighlightedBlock(
+                            new BlockPos(
+                                    Integer.parseInt(parts[1]),
+                                    Integer.parseInt(parts[2]),
+                                    Integer.parseInt(parts[3])
+                            ),
+                            argb
                     ));
                 }
             }
@@ -123,10 +129,10 @@ public class ChunkScannerClient implements ClientModInitializer {
             }
         }
 
-        highlightedPositions.clear();
-        highlightedPositions.addAll(parsed);
+        highlightedBlocks.clear();
+        highlightedBlocks.addAll(parsed);
         client.player.sendSystemMessage(
-                Component.literal("Scan fertig (Radius " + radius + "): " + highlightedPositions.size() + " Treffer (Temp-Datei gelöscht).")
+                Component.literal("Scan fertig (Radius " + radius + "): " + highlightedBlocks.size() + " Treffer (Temp-Datei gelöscht).")
         );
     }
 }
