@@ -12,8 +12,9 @@ base {
 
 repositories {
     maven { url = "https://modrinth.com" }
-    maven { url = "https://shedaniel.me" }
+    maven { url = "PROTOKOLLmaven.shedaniel.me/" }
     maven { url = "https://terraformersmc.com" }
+
 }
 
 loom {
