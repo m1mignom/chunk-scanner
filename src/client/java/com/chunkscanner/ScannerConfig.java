@@ -14,6 +14,7 @@ public class ScannerConfig {
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("chunkscanner.json");
 
     public int chunkRadius = 0;
+    public boolean tracers = true;
     public Map<String, Integer> blockColors = defaultBlocks();
 
     private static Map<String, Integer> defaultBlocks() {
