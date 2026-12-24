@@ -20,12 +20,12 @@ import java.util.Locale;
 
 public class BlockSelectScreen extends Screen {
     private static final int[] PRESET_COLORS = {
-            0x00FFD9, // Cyan (Diamant)
-            0xFF8800, // Orange (Netherite)
-            0x22FF44, // Grün (Smaragd)
-            0xFFDD00, // Gelb (Gold)
-            0xFF3344, // Rot (Redstone)
-            0x4488FF, // Blau (Lapis)
+            0x00FFD9, // Cyan
+            0xFF8800, // Orange
+            0x22FF44, // Grün
+            0xFFDD00, // Gelb
+            0xFF3344, // Rot
+            0x4488FF, // Blau
             0xFFFFFF  // Weiß
     };
 
@@ -62,20 +62,33 @@ public class BlockSelectScreen extends Screen {
     protected void init() {
         int centerX = this.width / 2;
 
+        // Chunk-Radius (0 bis 20)
         addRenderableWidget(Button.builder(
-                        Component.literal("Chunk-Radius: " + config.chunkRadius + " (" + ((config.chunkRadius * 2 + 1) + "x" + (config.chunkRadius * 2 + 1)) + ")"),
+                        Component.literal("Radius: " + config.chunkRadius),
                         btn -> {
                             config.chunkRadius = (config.chunkRadius + 1) % 21;
-                            btn.setMessage(Component.literal("Chunk-Radius: " + config.chunkRadius + " (" + ((config.chunkRadius * 2 + 1) + "x" + (config.chunkRadius * 2 + 1)) + ")"));
+                            btn.setMessage(Component.literal("Radius: " + config.chunkRadius));
                         })
-                .bounds(centerX - 155, 22, 150, 20)
+                .bounds(centerX - 155, 22, 85, 20)
                 .build());
 
-        searchBox = new EditBox(this.font, centerX + 5, 22, 150, 20, Component.literal("Block suchen..."));
-        searchBox.setHint(Component.literal("Block suchen..."));
+        // Schalter für Fäden / Tracer-Linien
+        addRenderableWidget(Button.builder(
+                        Component.literal("Linien: " + (config.tracers ? "AN" : "AUS")),
+                        btn -> {
+                            config.tracers = !config.tracers;
+                            btn.setMessage(Component.literal("Linien: " + (config.tracers ? "AN" : "AUS")));
+                        })
+                .bounds(centerX - 66, 22, 85, 20)
+                .build());
+
+        // Suchleiste
+        searchBox = new EditBox(this.font, centerX + 23, 22, 132, 20, Component.literal("Suchen..."));
+        searchBox.setHint(Component.literal("Suchen..."));
         searchBox.setResponder(this::updateFilter);
         addRenderableWidget(searchBox);
 
+        // Fertig-Button
         addRenderableWidget(Button.builder(Component.literal("Speichern & Fertig"), btn -> onClose())
                 .bounds(centerX - 100, this.height - 28, 200, 20)
                 .build());
