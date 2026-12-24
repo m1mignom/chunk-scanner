@@ -65,7 +65,7 @@ public class BlockSelectScreen extends Screen {
         addRenderableWidget(Button.builder(
                         Component.literal("Chunk-Radius: " + config.chunkRadius + " (" + ((config.chunkRadius * 2 + 1) + "x" + (config.chunkRadius * 2 + 1)) + ")"),
                         btn -> {
-                            config.chunkRadius = (config.chunkRadius + 1) % 9;
+                            config.chunkRadius = (config.chunkRadius + 1) % 21;
                             btn.setMessage(Component.literal("Chunk-Radius: " + config.chunkRadius + " (" + ((config.chunkRadius * 2 + 1) + "x" + (config.chunkRadius * 2 + 1)) + ")"));
                         })
                 .bounds(centerX - 155, 22, 150, 20)
