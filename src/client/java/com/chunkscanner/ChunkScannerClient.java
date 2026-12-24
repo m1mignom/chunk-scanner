@@ -43,7 +43,7 @@ public class ChunkScannerClient implements ClientModInitializer {
     public void onInitializeClient() {
         ScannerConfig.load();
 
-        scanKey = KeyMappingHelper.registerKeyBinding(new KeyMapping(
+       scanKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.chunkscanner.scan",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_X,
