@@ -1,26 +1,21 @@
 package com.chunkscanner;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 import java.nio.charset.StandardCharsets;
@@ -39,7 +34,7 @@ public class ChunkScannerClient implements ClientModInitializer {
     public void onInitializeClient() {
         ScannerConfig.load();
 
-        scanKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        scanKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.chunkscanner.scan",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_X,
@@ -51,32 +46,18 @@ public class ChunkScannerClient implements ClientModInitializer {
                 if (!highlightedPositions.isEmpty()) {
                     highlightedPositions.clear();
                     if (client.player != null) {
-                        client.player.displayClientMessage(Component.literal("Markierungen ausgeblendet."), false);
+                        client.player.sendSystemMessage(Component.literal("Markierungen ausgeblendet."));
                     }
                 } else {
                     scanChunks(client);
                 }
             }
-        });
 
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
-            if (highlightedPositions.isEmpty() || context.consumers() == null) {
-                return;
+            if (!highlightedPositions.isEmpty() && client.level != null) {
+                for (BlockPos pos : highlightedPositions) {
+                    Gizmos.cuboid(new AABB(pos), GizmoStyle.stroke(0xFF00FFD9, 2.5f)).setAlwaysOnTop();
+                }
             }
-            PoseStack poseStack = context.matrixStack();
-            Vec3 camera = context.camera().getPosition();
-            VertexConsumer consumer = context.consumers().getBuffer(RenderType.lines());
-
-            RenderSystem.disableDepthTest();
-            poseStack.pushPose();
-            poseStack.translate(-camera.x, -camera.y, -camera.z);
-
-            for (BlockPos pos : highlightedPositions) {
-                LevelRenderer.renderLineBox(poseStack, consumer, new AABB(pos), 0.0f, 1.0f, 0.85f, 1.0f);
-            }
-
-            poseStack.popPose();
-            RenderSystem.enableDepthTest();
         });
     }
 
@@ -94,8 +75,8 @@ public class ChunkScannerClient implements ClientModInitializer {
         int maxY = client.level.getMaxY();
 
         List<String> lines = new ArrayList<>();
-        for (int cx = centerChunk.x - radius; cx <= centerChunk.x + radius; cx++) {
-            for (int cz = centerChunk.z - radius; cz <= centerChunk.z + radius; cz++) {
+        for (int cx = centerChunk.x() - radius; cx <= centerChunk.x() + radius; cx++) {
+            for (int cz = centerChunk.z() - radius; cz <= centerChunk.z() + radius; cz++) {
                 if (!client.level.hasChunk(cx, cz)) {
                     continue;
                 }
@@ -134,7 +115,7 @@ public class ChunkScannerClient implements ClientModInitializer {
                 }
             }
         } catch (Exception e) {
-            client.player.displayClientMessage(Component.literal("ChunkScanner Fehler: " + e.getMessage()), false);
+            client.player.sendSystemMessage(Component.literal("ChunkScanner Fehler: " + e.getMessage()));
         } finally {
             try {
                 Files.deleteIfExists(tempFile);
@@ -144,9 +125,8 @@ public class ChunkScannerClient implements ClientModInitializer {
 
         highlightedPositions.clear();
         highlightedPositions.addAll(parsed);
-        client.player.displayClientMessage(
-                Component.literal("Scan fertig (Radius " + radius + "): " + highlightedPositions.size() + " Treffer (Temp-Datei gelöscht)."),
-                false
+        client.player.sendSystemMessage(
+                Component.literal("Scan fertig (Radius " + radius + "): " + highlightedPositions.size() + " Treffer (Temp-Datei gelöscht).")
         );
     }
 }
