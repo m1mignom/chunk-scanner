@@ -68,7 +68,7 @@ public class ChunkScannerClient implements ClientModInitializer {
                 Vec3 eyePos = client.player.getEyePosition(1.0f);
                 // Startpunkt direkt vor dem Fadenkreuz
                 Vec3 crosshairStart = eyePos.add(client.player.getLookAngle().scale(0.5));
-                double maxDistSq = 320.0 * 320.0;
+                double maxDistSq = 3200.0 * 3200.0;
                 int renderedBoxes = 0;
                 int renderedLines = 0;
 
