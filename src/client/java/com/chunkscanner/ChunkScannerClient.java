@@ -62,34 +62,34 @@ public class ChunkScannerClient implements ClientModInitializer {
                 }
             }
 
-            List<HighlightedBlock> current = highlightedBlocks;
+                        List<HighlightedBlock> current = highlightedBlocks;
             if (!current.isEmpty() && client.player != null && client.level != null) {
                 ScannerConfig config = ScannerConfig.get();
-                Vec3 eyePos = client.player.getEyePosition(1.0f);
-                // Startpunkt direkt vor dem Fadenkreuz
-                Vec3 crosshairStart = eyePos.add(client.player.getLookAngle().scale(0.5));
+                var camera = client.gameRenderer.getMainCamera();
+                Vec3 camPos = camera.position();
+                Vec3 lookVec = new Vec3(camera.forwardVector());
+                Vec3 crosshairStart = camPos.add(lookVec.scale(0.25));
+
                 double maxDistSq = 3200.0 * 3200.0;
                 int renderedBoxes = 0;
                 int renderedLines = 0;
 
                 for (HighlightedBlock hb : current) {
-                    double distSq = hb.center().distanceToSqr(eyePos);
+                    double distSq = hb.center().distanceToSqr(camPos);
                     if (distSq <= maxDistSq) {
                         Gizmos.cuboid(hb.box(), GizmoStyle.stroke(hb.argbColor(), 2.5f)).setAlwaysOnTop();
 
                         if (config.tracers && renderedLines < 25) {
-                            Gizmos.line(crosshairStart, hb.center(), hb.argbColor(), 2.0f).setAlwaysOnTop();
+                            Gizmos.line(crosshairStart, hb.center(), hb.argbColor(), 1.8f).setAlwaysOnTop();
                             renderedLines++;
                         }
 
-                        if (++renderedBoxes >= 2500) {
+                        if (++renderedBoxes >= 10000) {
                             break;
                         }
                     }
                 }
             }
-        });
-    }
 
     private void scanChunksAsync(Minecraft client) {
         if (client.player == null || client.level == null) {
