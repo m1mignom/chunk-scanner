@@ -6,10 +6,9 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.gizmos.Gizmos;
 import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
@@ -43,7 +42,7 @@ public class ChunkScannerClient implements ClientModInitializer {
     public void onInitializeClient() {
         ScannerConfig.load();
 
-       scanKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        scanKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.chunkscanner.scan",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_X,
@@ -62,7 +61,7 @@ public class ChunkScannerClient implements ClientModInitializer {
                 }
             }
 
-                        List<HighlightedBlock> current = highlightedBlocks;
+            List<HighlightedBlock> current = highlightedBlocks;
             if (!current.isEmpty() && client.player != null && client.level != null) {
                 ScannerConfig config = ScannerConfig.get();
                 var camera = client.gameRenderer.getMainCamera();
@@ -90,6 +89,8 @@ public class ChunkScannerClient implements ClientModInitializer {
                     }
                 }
             }
+        });
+    }
 
     private void scanChunksAsync(Minecraft client) {
         if (client.player == null || client.level == null) {
@@ -190,7 +191,6 @@ public class ChunkScannerClient implements ClientModInitializer {
                 }
             }
 
-            // Sortiert nach Entfernung, damit die Fäden immer zu den nächsten Blöcken führen
             parsed.sort(Comparator.comparingDouble(hb -> hb.center().distanceToSqr(playerPos)));
 
             highlightedBlocks = parsed;
